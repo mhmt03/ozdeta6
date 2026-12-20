@@ -156,6 +156,9 @@ export default function OgrenciListesi({ navigation: propNavigation }: Props) {
                     refreshing={refreshing}
                     onRefresh={verileriYenile}
                     contentContainerStyle={styles.listContent}
+                    initialNumToRender={12}
+                    maxToRenderPerBatch={10}
+                    windowSize={5}
                 />
             )}
 

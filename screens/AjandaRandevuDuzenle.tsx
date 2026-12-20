@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -18,7 +18,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialIcons, FontAwesome5, Entypo } from '@expo/vector-icons';
 import RNPickerSelect from 'react-native-picker-select';
-import { sendSMS, sendWhatsApp } from '../utils/messaging';
 import { ogrencileriListele, ajandaGuncelle, randevuIptal, ajandaGrupGuncelle, ajandaSil, ajandaSiradakiKayitlariSil } from '../utils/database';
 import { OgrenciType, AjandaType } from '../types';
 import { tekOgrenci } from '../utils/database';
@@ -43,12 +42,14 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
 
     const [degisiklikTipi, setDegisiklikTipi] = useState('sadeceBu'); // sadeceBu / tumKayitlar
     const [mesajHedef, setMesajHedef] = useState<'veli' | 'ogrenci'>('ogrenci');
+    const [iptalMi, setIptalMi] = useState(randevu.iptal === 1);
 
     // 🔔 Bildirim state'leri
     const [globalBildirimAcik, setGlobalBildirimAcik] = useState(true);
     const [randevuBildirimIste, setRandevuBildirimIste] = useState(false);
     const [bildirimDakika, setBildirimDakika] = useState(15);
     const [bildirimSesli, setBildirimSesli] = useState(true);
+    const handleKaydetRef = useRef<() => void>(() => {});
 
     useEffect(() => {
         fetchOgrenciler();
@@ -60,6 +61,26 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
 
     useLayoutEffect(() => {
         navigation.setOptions({
+            headerTitle: () => (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Text style={{ color: '#aef013ff', fontWeight: 'bold', fontSize: 13 }}>
+                        Randevu Düzenle
+                    </Text>
+                    <TouchableOpacity
+                        onPress={() => handleKaydetRef.current()}
+                        style={{
+                            backgroundColor: '#4F46E5',
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 6,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <MaterialIcons name="save" size={18} color="white" />
+                    </TouchableOpacity>
+                </View>
+            ),
             headerRight: () => (
                 <TouchableOpacity onPress={() => navigation.navigate('Ajanda')} style={{ marginRight: 15 }}>
                     <MaterialIcons name="event" size={26} color="#aef013ff" />
@@ -122,7 +143,8 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
                 kalanTekrarSayisi: degisiklikTipi === 'tumKayitlar' ? kalanTekrar.toString() : randevu.kalanTekrarSayisi,
                 tekrarsayisi: degisiklikTipi === 'tumKayitlar' ? kalanTekrar.toString() : (randevu.tekrarsayisi || '1'),
                 tamamlanma: randevu.tamamlanma || '0',
-                tamamlandiMi: randevu.tamamlandiMi || 0
+                tamamlandiMi: randevu.tamamlandiMi || 0,
+                iptal: iptalMi ? 1 : 0,
             };
 
             // ajandaGuncelle zaten bildirim planlar, biz önce onu çağırıp sonra override edeceğiz
@@ -130,7 +152,7 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
 
             // Bildirim ayarına göre yeniden düzenle
             if (randevu.ajandaId) {
-                const bildirimGonder = globalBildirimAcik && randevuBildirimIste;
+                const bildirimGonder = globalBildirimAcik && randevuBildirimIste && !iptalMi;
                 if (bildirimGonder) {
                     await scheduleRandevuNotification(
                         randevu.ajandaId,
@@ -163,6 +185,7 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
             Alert.alert('Hata', 'Güncelleme sırasında bir hata oluştu');
         }
     };
+    handleKaydetRef.current = handleKaydet;
 
     // SMS gönder
     const gonderSms = () => {
@@ -175,13 +198,13 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
 
         let mesaj = '';
         if (mesajHedef === 'veli') {
-            if (randevu.iptal === 1) { // Assuming randevu.iptal exists and 1 means cancelled
+            if (iptalMi) {
                 mesaj = `Sayın Veli, ${randevu.ogrAdsoyad} adlı öğrencinin ${randevu.tarih} tarihindeki dersi öğrenci talebi üzerine iptal edilmiştir. Bilginize...`;
             } else {
                 mesaj = `Sayın Veli, ${randevu.ogrAdsoyad} adlı öğrencinin yeni ders randevusu: ${date.toLocaleDateString()} saat ${date.toTimeString().slice(0, 5)} olarak güncellenmiştir.`;
             }
         } else {
-            if (randevu.iptal === 1) {
+            if (iptalMi) {
                 mesaj = `${randevu.ogrAdsoyad}, ${randevu.tarih} tarihindeki dersin iptal edilmiştir. Bilginize...`;
             } else {
                 mesaj = `${randevu.ogrAdsoyad}, yeni ders randevun: ${date.toLocaleDateString()} saat ${date.toTimeString().slice(0, 5)} olarak güncellenmiştir.`;
@@ -203,13 +226,13 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
 
         let mesaj = '';
         if (mesajHedef === 'veli') {
-            if (randevu.iptal === 1) { // Assuming randevu.iptal exists and 1 means cancelled
+            if (iptalMi) {
                 mesaj = `Sayın Veli, ${randevu.ogrAdsoyad} adlı öğrencinin ${randevu.tarih} tarihindeki dersi öğrenci talebi üzerine iptal edilmiştir. Bilginize...`;
             } else {
                 mesaj = `Sayın Veli, ${randevu.ogrAdsoyad} adlı öğrencinin yeni ders randevusu: ${date.toLocaleDateString()} saat ${date.toTimeString().slice(0, 5)} olarak güncellenmiştir.`;
             }
         } else {
-            if (randevu.iptal === 1) {
+            if (iptalMi) {
                 mesaj = `${randevu.ogrAdsoyad}, ${randevu.tarih} tarihindeki dersin iptal edilmiştir. Bilginize...`;
             } else {
                 mesaj = `${randevu.ogrAdsoyad}, yeni ders randevun: ${date.toLocaleDateString()} saat ${date.toTimeString().slice(0, 5)} olarak güncellenmiştir.`;
@@ -222,28 +245,15 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
         Linking.openURL(url).catch(() => Alert.alert('Hata', 'WhatsApp açılamadı'));
     };
 
-    // Randevu İptal Et
-    const randevuIptalEt = () => {
-        Alert.alert(
-            'Randevu İptal',
-            'Bu randevuyu iptal etmek istediğinizden emin misiniz? (Kayıt silinmeyecek, sadece iptal olarak işaretlenecek)',
-            [
-                { text: 'Vazgeç', style: 'cancel' },
-                {
-                    text: 'İptal Et',
-                    style: 'destructive',
-                    onPress: async () => {
-                        const result = await randevuIptal(randevu.ajandaId);
-                        if (result.success) {
-                            Alert.alert('Başarılı', 'Randevu iptal edildi');
-                            navigation.goBack();
-                        } else {
-                            Alert.alert('Hata', 'Randevu iptal edilirken bir hata oluştu.');
-                        }
-                    }
-                }
-            ]
-        );
+    // Randevu İptal Checkbox Toggle
+    const handleIptalToggle = async () => {
+        const yeniDurum = !iptalMi;
+        setIptalMi(yeniDurum);
+        const result = await randevuIptal(randevu.ajandaId, yeniDurum);
+        if (!result.success) {
+            setIptalMi(!yeniDurum);
+            Alert.alert('Hata', 'Randevu iptal durumu güncellenirken bir hata oluştu.');
+        }
     };
 
     // Randevu Sil
@@ -547,9 +557,24 @@ export default function AjandaRandevuDuzenle({ route, navigation }: any) {
                 </View>
                 
                 <View style={[styles.actionCard, { justifyContent: 'center', gap: 24 }]}>
-                    <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#F59E0B', width: '45%', flex: 0 }]} onPress={randevuIptalEt}>
-                        <MaterialIcons name="event-busy" size={20} color="white" />
-                        <Text style={styles.actionButtonText}>İptal Et</Text>
+                    <TouchableOpacity
+                        style={[
+                            styles.actionButton,
+                            styles.iptalCheckboxButton,
+                            iptalMi && styles.iptalCheckboxButtonActive,
+                            { width: '45%', flex: 0 }
+                        ]}
+                        onPress={handleIptalToggle}
+                        activeOpacity={0.7}
+                    >
+                        <MaterialIcons
+                            name={iptalMi ? 'check-box' : 'check-box-outline-blank'}
+                            size={22}
+                            color={iptalMi ? '#FFFFFF' : '#B45309'}
+                        />
+                        <Text style={[styles.iptalCheckboxText, iptalMi && styles.iptalCheckboxTextActive]}>
+                            Randevu İptal
+                        </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#EF4444', width: '45%', flex: 0 }]} onPress={handleSil}>
@@ -781,6 +806,23 @@ const styles = StyleSheet.create({
         color: 'white', 
         fontWeight: 'bold', 
         fontSize: 15 
+    },
+    iptalCheckboxButton: {
+        backgroundColor: '#FEF3C7',
+        borderWidth: 1.5,
+        borderColor: '#F59E0B',
+    },
+    iptalCheckboxButtonActive: {
+        backgroundColor: '#F59E0B',
+        borderColor: '#D97706',
+    },
+    iptalCheckboxText: {
+        color: '#B45309',
+        fontWeight: 'bold',
+        fontSize: 14,
+    },
+    iptalCheckboxTextActive: {
+        color: '#FFFFFF',
     },
     messageButtonsContainer: {
         flexDirection: 'row',

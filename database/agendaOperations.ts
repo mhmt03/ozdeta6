@@ -105,7 +105,7 @@ export async function ajandaGuncelle(ajandaId: number, kayit: AjandaType) {
         const result = await db.runAsync(
             `UPDATE ajanda 
              SET ogrenciId = ?, ogrAdsoyad = ?, tarih = ?, saat = ?, 
-                 tekrarsayisi = ?, kalanTekrarSayisi = ?, tamamlanma = ?, tamamlandiMi = ?
+                 tekrarsayisi = ?, kalanTekrarSayisi = ?, tamamlanma = ?, tamamlandiMi = ?, iptal = ?
              WHERE ajandaId = ?`,
             [
                 kayit.ogrenciId,
@@ -116,11 +116,12 @@ export async function ajandaGuncelle(ajandaId: number, kayit: AjandaType) {
                 kayit.kalanTekrarSayisi,
                 kayit.tamamlanma || '',
                 kayit.tamamlandiMi || 0,
+                kayit.iptal ?? 0,
                 ajandaId
             ]
         );
         if (result.changes > 0) {
-            const isInactive = kayit.tamamlandiMi === 1 || kayit.tamamlanma === '1' || kayit.sutun1 === 'tamamlandı';
+            const isInactive = kayit.tamamlandiMi === 1 || kayit.tamamlanma === '1' || kayit.sutun1 === 'tamamlandı' || kayit.iptal === 1;
             if (isInactive) {
                 await cancelRandevuNotification(ajandaId);
             } else {
@@ -159,20 +160,25 @@ export async function ogrenciAjandaGetir(ogrenciId: number, baslangicTarih: stri
     }
 }
 
-// Randevu iptal et
-export async function randevuIptal(ajandaId: number) {
+// Randevu iptal durumunu güncelle (iptal et veya tekrar aktif hale getir)
+export async function randevuIptal(ajandaId: number, iptalDurum: boolean = true) {
     try {
         const db = await ensureDatabaseReady();
+        const iptalValue = iptalDurum ? 1 : 0;
         const result = await db.runAsync(
-            `UPDATE ajanda SET iptal=1 WHERE ajandaId=?`,
-            [ajandaId]
+            `UPDATE ajanda SET iptal=? WHERE ajandaId=?`,
+            [iptalValue, ajandaId]
         );
         if (result.changes > 0) {
-            await cancelRandevuNotification(ajandaId);
+            if (iptalDurum) {
+                await cancelRandevuNotification(ajandaId);
+            } else {
+                await rescheduleAllRandevuNotifications();
+            }
         }
         return { success: result.changes > 0 };
     } catch (error: any) {
-        console.error("Randevu iptal edilemedi:", error);
+        console.error("Randevu iptal durumu güncellenemedi:", error);
         return { success: false, error: error.message };
     }
 }

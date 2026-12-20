@@ -218,3 +218,14 @@ Bu projede kod yazarken veya veri tabanını güncellerken şu kurallara mutlaka
    * Yazılan tüm SQL şema sorguları veya kolon ekleme komutları (`ensureSchema` ve `migrations` içindekiler) idempotent olmalıdır. Yani aynı kod veritabanında birden fazla kez çalıştırıldığında çökmemeli ve hata vermemelidir (`CREATE TABLE IF NOT EXISTS` veya try-catch ile korunan `ALTER TABLE` kullanımı).
 4. **Uyumlu Paket Yolları**:
    * Expo sürümüne bağlı olarak `expo-file-system` üzerinden `documentDirectory` ve `cacheDirectory` alınırken, uyumsuzluk ve TypeScript hatalarını engellemek için `expo-file-system/legacy` alt modül yolunu tercih edin.
+
+---
+
+## 7. Güncel Davranışlar ve Performans Optimizasyonları
+
+1. **Randevu İptal Akışı**:
+   * `AjandaRandevuDuzenle.tsx` içindeki **"Randevu İptal"** alanı checkbox olarak çalışır (`randevuIptal(ajandaId, iptalDurum)`). İşaretlendiğinde `ajanda.iptal = 1` olur ve bildirim iptal edilir; işaret kaldırıldığında `ajanda.iptal = 0` olur ve bildirimler yeniden planlanır.
+2. **Veritabanı ve Arayüz Performansı**:
+   * `database/init.ts` içinde yerel SQLite için `PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;` aktiftir.
+   * `database/init.ts` içindeki `ensureSchema` fonksiyonu sık sorgulanan tüm sütunlarda (`ajanda`, `dersler`, `odevler`, `odemeler`, `kaynaklar`, `notlarim`, `denemeler`, `kaynak_icerikleri`) indeks (`CREATE INDEX IF NOT EXISTS`) oluşturur.
+   * `AnaSayfa.tsx` son yapılan dersler için tüm `dersler` tablosunu çekmek yerine `sonYapilanDersler(10)` (`LIMIT 10`) kullanır; `ogrenciListesi.tsx` listesinde `FlatList` sanallaştırma parametreleri (`initialNumToRender`, `maxToRenderPerBatch`, `windowSize`) etkindir.

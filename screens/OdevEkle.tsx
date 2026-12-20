@@ -1022,8 +1022,13 @@ export default function OdevEkle() {
             return;
         }
 
-        const formatla = (isim: string) => {
-            let text = `Sayın ${isim}, ${formatTarih(durumBaslangic.toISOString())} - ${formatTarih(durumBitis.toISOString())} tarihleri arasında ${ogrenci.ogrenciAd} ${ogrenci.ogrenciSoyad}'e ait ödev yapılma durumu şu şekildedir bilginize.\n\n`;
+        const formatla = (isim: string, isVeli: boolean = false) => {
+            let text = `Sayın ${isim}, `;
+            if (isVeli) {
+                text += `${ogrenci.ogrenciAd} ${ogrenci.ogrenciSoyad} e ait ödev bilgileri şu şekildedir:\n\n`;
+            } else {
+                text += `${formatTarih(durumBaslangic.toISOString())} - ${formatTarih(durumBitis.toISOString())} tarihleri arasındaki ödev yapılma durumun şu şekildedir bilginize.\n\n`;
+            }
             
             filteredOdevler.forEach(o => {
                 text += `Kaynak: ${o.kaynak}\nİçerik: ${o.odev}\n`;
@@ -1053,7 +1058,7 @@ export default function OdevEkle() {
 
         if (durumVeliSecili && ogrenci.veliTel && ogrenci.veliTel !== '-') {
             setTimeout(() => {
-                yollaKisi(ogrenci.veliTel, formatla(ogrenci.veliAd || '1. Veli'));
+                yollaKisi(ogrenci.veliTel, formatla(ogrenci.veliAd || '1. Veli', true));
             }, delay);
             delay += 1500;
         } else if (durumVeliSecili) {
@@ -1062,7 +1067,7 @@ export default function OdevEkle() {
 
         if (durumVeli2Secili && ogrenci.veli2Tel && ogrenci.veli2Tel !== '-') {
             setTimeout(() => {
-                yollaKisi(ogrenci.veli2Tel!, formatla(ogrenci.veli2Ad || '2. Veli'));
+                yollaKisi(ogrenci.veli2Tel!, formatla(ogrenci.veli2Ad || '2. Veli', true));
             }, delay);
         } else if (durumVeli2Secili) {
             Alert.alert("Uyarı", "2. Veli numarası kayıtlı değil.");

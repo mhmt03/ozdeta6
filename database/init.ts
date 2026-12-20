@@ -337,6 +337,20 @@ async function ensureSchema(database: SQLite.SQLiteDatabase): Promise<void> {
     for (const tur of varsayilanTurler) {
         await database.runAsync(`INSERT OR IGNORE INTO kaynak_turleri (ad) VALUES (?)`, [tur]);
     }
+
+    // 5. Performans için sık sorgulanan sütunlarda indekslerin oluşturulması
+    await database.execAsync(`
+        CREATE INDEX IF NOT EXISTS idx_ajanda_tarih ON ajanda(tarih);
+        CREATE INDEX IF NOT EXISTS idx_ajanda_ogrenciId ON ajanda(ogrenciId);
+        CREATE INDEX IF NOT EXISTS idx_ajanda_olusmaAni ON ajanda(olusmaAni);
+        CREATE INDEX IF NOT EXISTS idx_dersler_ogrenciId_tarih ON dersler(ogrenciId, tarih);
+        CREATE INDEX IF NOT EXISTS idx_odevler_ogrenciId ON odevler(ogrenciId);
+        CREATE INDEX IF NOT EXISTS idx_odemeler_ogrenciId ON odemeler(ogrenciId);
+        CREATE INDEX IF NOT EXISTS idx_kaynaklar_ogrenciId ON kaynaklar(ogrenciId);
+        CREATE INDEX IF NOT EXISTS idx_notlarim_ogrenciId ON notlarim(ogrenciId);
+        CREATE INDEX IF NOT EXISTS idx_denemeler_ogrenciId ON denemeler(ogrenciId);
+        CREATE INDEX IF NOT EXISTS idx_kaynak_icerikleri_kaynakId ON kaynak_icerikleri(kaynakId);
+    `);
 }
 
 /**
@@ -403,6 +417,9 @@ export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
         if (DB_PASSWORD.trim()) {
             await db.execAsync(`PRAGMA key = '${DB_PASSWORD}';`);
         }
+
+        // Yerel SQLite okuma/yazma performansı için WAL modu
+        await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
 
         // Migration ve şema işlemlerini başlat
         await runMigrations(db);

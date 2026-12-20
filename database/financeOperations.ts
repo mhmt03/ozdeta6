@@ -89,6 +89,26 @@ export async function tumYapilanDersler() {
     }
 }
 
+// Ana sayfa gibi ekranlar için son N yapılan dersi veritabanından doğrudan limitli getir
+export async function sonYapilanDersler(limit: number = 10) {
+    try {
+        const db = await ensureDatabaseReady();
+        const yapilanDersler = await db.getAllAsync<DersType>(
+            `SELECT d.*, (og.ogrenciAd || ' ' || og.ogrenciSoyad) as ogrenciAdSoyad 
+             FROM dersler d 
+             LEFT JOIN ogrenciler og ON d.ogrenciId = og.ogrenciId 
+             ORDER BY d.dersId DESC 
+             LIMIT ?`,
+            [limit]
+        );
+
+        return { success: true, yapilanDersler: yapilanDersler || [] };
+    } catch (error: any) {
+        console.error("DB_son yapılan dersler alınamadı:", error);
+        return { success: false, yapilanDersler: [], error: error.message };
+    }
+}
+
 // Bir öğrencinin ödemelerini getir
 export async function getOdemeler(ogrenciId: number): Promise<OdemeType[]> {
     try {

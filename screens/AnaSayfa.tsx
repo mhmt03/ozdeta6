@@ -1,20 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList, Image, BackHandler, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList, Image, BackHandler, Alert, Linking } from 'react-native';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { MaterialIcons, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import GlobalNotlarModal from '../components/GlobalNotlarModal';
-import { ogrencininOdemeleri, tekOgrenci, tumYapilanDersler } from '../utils/database';
+import { tekOgrenci, sonYapilanDersler } from '../utils/database';
 import { tarihAraligiAjandaGetir } from '../utils/ajandaDatabase';
 import { checkAutomaticBackup } from '../utils/backup';
 
-import { AjandaType } from '../types';
 import { AjandaWithOgrenciType } from '../utils/ajandaDatabase';
 import { DersType } from '../types';
 
 export default function AnaSayfa() {
     const navigation = useNavigation<any>();
     const isFocused = useIsFocused();
-    const [notMetni, setNotMetni] = useState('');
     const [globalNotlarVisible, setGlobalNotlarVisible] = useState(false);
     const [aktifTarih, setAktifTarih] = useState(new Date());
     const [aktifTarihRandevulari, setAktifTarihRandevulari] = useState<AjandaWithOgrenciType[]>([]);
@@ -44,22 +42,6 @@ export default function AnaSayfa() {
         const t1 = new Date(tarih1.getFullYear(), tarih1.getMonth(), tarih1.getDate());
         const t2 = new Date(tarih2.getFullYear(), tarih2.getMonth(), tarih2.getDate());
         return t1.getTime() === t2.getTime();
-    };
-
-    // Randevuları getir 
-    const randevulariGetir = (tarih: Date) => {
-        // Örnek randevu verileri - gerçekte veritabanından gelecek
-        const tumRandevular = [
-            { id: 1, ogrenciAdi: 'Ahmet Yılmaz', ogrenciId: 101, saat: '14:00', ders: 'Matematik', tarih: new Date() },
-
-        ];
-
-        // Seçili tarihe ait randevuları filtrele
-        const filtreliRandevular = tumRandevular.filter(randevu =>
-            tarihleriKarsilastir(randevu.tarih, tarih)
-        );
-
-        return filtreliRandevular;
     };
 
     // Önceki güne git
@@ -98,9 +80,8 @@ export default function AnaSayfa() {
         // Son yapılan dersler 
         const asyncFonksion = async () => {
             try {
-                const yapilanDersler = await tumYapilanDersler();
-
-                setSonDersler([...yapilanDersler.yapilanDersler].reverse().slice(0, 10));
+                const yapilanDersler = await sonYapilanDersler(10);
+                setSonDersler(yapilanDersler.yapilanDersler);
             } catch (error) {
                 console.error("Ders verileri alınamadı:", error);
             }
@@ -315,6 +296,15 @@ export default function AnaSayfa() {
                         scrollEnabled={false}
                     />
                 </View>
+
+                <TouchableOpacity
+                    onPress={() => Linking.openURL('http://ozdeta.runasp.net/ozdeta6.apk').catch(() => {})}
+                    style={{ alignSelf: 'center', marginTop: 14, paddingVertical: 6, paddingHorizontal: 12 }}
+                >
+                    <Text style={{ fontSize: 12, color: '#64748B', textDecorationLine: 'underline' }}>
+                        📱 Android APK İndir (ozdeta6.apk)
+                    </Text>
+                </TouchableOpacity>
             </ScrollView>
         </View>
     );
