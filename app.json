@@ -2,7 +2,7 @@
   "expo": {
     "name": "ozdeta",
     "slug": "ozdeta6",
-    "version": "3.0.3",
+    "version": "3.0.4",
     "orientation": "default",
     "icon": "./assets/derstakipicon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mhmt03.ozdeta",
-      "buildNumber": "29"
+      "buildNumber": "30"
     },
     "android": {
       "package": "com.mhmt03.ozdeta",
@@ -26,7 +26,7 @@
         "foregroundImage": "./assets/derstakipicon.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 29
+      "versionCode": 30
     },
     "web": {
       "favicon": "./assets/favicon.png"
