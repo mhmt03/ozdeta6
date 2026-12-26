@@ -55,7 +55,7 @@ export default function OgrenciListesi({ navigation: propNavigation }: Props) {
             if (result.success && result.data) {
                 setOgrenciler(result.data);
             } else {
-                setOgrenciler([]);
+                Alert.alert("Veritabanı Hatası", result.error || "Öğrenci listesi alınamadı. Lütfen tekrar deneyin.");
             }
         } catch (error) {
             console.error("Öğrenci listesi alınamadı:", error);

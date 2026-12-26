@@ -1,4 +1,4 @@
-import { ensureDatabaseReady } from './init';
+import { closeDatabase, ensureDatabaseReady } from './init';
 import { OgrenciType } from '../types';
 import { getSetting } from './settingsOperations';
 
@@ -109,34 +109,50 @@ export async function ogrenciGuncelle(ogrenciId: number, params: OgrenciType) {
 }
 
 export async function ogrencileriListele(pasifGoster: boolean = false) {
-    try {
+    const aktifDeger = pasifGoster ? 0 : 1;
+    const runQuery = async () => {
         const db = await ensureDatabaseReady();
-
-        const aktifDeger = pasifGoster ? 0 : 1;
-        const result = await db.getAllAsync<OgrenciType>(
+        return db.getAllAsync<OgrenciType>(
             `SELECT * FROM ogrenciler WHERE aktifmi=? ORDER BY ogrenciAd ASC`,
             [aktifDeger]
         );
+    };
 
+    try {
+        const result = await runQuery();
         return { success: true, data: result };
-    } catch (error: any) {
-        console.error("Öğrenci listeleme hatası:", error);
-        return { success: false, error: error.message };
+    } catch (firstError: any) {
+        try {
+            await closeDatabase();
+            const result = await runQuery();
+            return { success: true, data: result };
+        } catch (error: any) {
+            console.error("Öğrenci listeleme hatası:", error ?? firstError);
+            return { success: false, error: (error ?? firstError)?.message };
+        }
     }
 }
 
 export async function tumOgrencileriListele() {
-    try {
+    const runQuery = async () => {
         const db = await ensureDatabaseReady();
-
-        const result = await db.getAllAsync<OgrenciType>(
+        return db.getAllAsync<OgrenciType>(
             `SELECT * FROM ogrenciler ORDER BY ogrenciAd ASC`
         );
+    };
 
+    try {
+        const result = await runQuery();
         return { success: true, data: result };
-    } catch (error: any) {
-        console.error("Tüm öğrenci listeleme hatası:", error);
-        return { success: false, error: error.message };
+    } catch (firstError: any) {
+        try {
+            await closeDatabase();
+            const result = await runQuery();
+            return { success: true, data: result };
+        } catch (error: any) {
+            console.error("Tüm öğrenci listeleme hatası:", error ?? firstError);
+            return { success: false, error: (error ?? firstError)?.message };
+        }
     }
 }
 

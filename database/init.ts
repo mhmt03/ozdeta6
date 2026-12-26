@@ -5,6 +5,7 @@ import * as FileSystem from 'expo-file-system';
  * Tekil (Singleton) bağlantı yönetimi sağlamak için kullanılır.
  */
 let db: SQLite.SQLiteDatabase | null = null;
+let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 /**
  * SQLite veritabanı dosya adı.
@@ -401,42 +402,59 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
  */
 export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
     if (db) return db;
+    if (initPromise) return initPromise;
 
-    try {
-        let dbPath = '';
-        if (FileSystem.documentDirectory) {
-            dbPath = `${FileSystem.documentDirectory}${DATABASE_NAME}`;
+    initPromise = (async () => {
+        try {
+            // Veritabanını her platformda her zaman normal şekilde açıyoruz.
+            // Özel dizin (targetDirectory) kullanmak Expo Go'da (SDK 53+) NPE hatasına yol açtığı için
+            // varsayılan dizini kullanmak en güvenlisidir.
+            const opened = await SQLite.openDatabaseAsync(DATABASE_NAME);
+
+            // Eğer veritabanı şifreleme parolası belirtilmişse pragma key uygula
+            if (DB_PASSWORD.trim()) {
+                await opened.execAsync(`PRAGMA key = '${DB_PASSWORD}';`);
+            }
+
+            // Yerel SQLite okuma/yazma performansı ve kilitlenme koruması için WAL + busy_timeout
+            await opened.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+
+            // Migration ve şema işlemlerini başlat
+            await runMigrations(opened);
+            db = opened;
+            return opened;
+        } catch (error) {
+            console.error('Veritabanı başlatma hatası:', error);
+            db = null;
+            throw error;
+        } finally {
+            initPromise = null;
         }
-        
-        // Veritabanını her platformda her zaman normal şekilde açıyoruz.
-        // Özel dizin (targetDirectory) kullanmak Expo Go'da (SDK 53+) NPE hatasına yol açtığı için 
-        // varsayılan dizini kullanmak en güvenlisidir.
-        db = await SQLite.openDatabaseAsync(DATABASE_NAME);
+    })();
 
-        // Eğer veritabanı şifreleme parolası belirtilmişse pragma key uygula
-        if (DB_PASSWORD.trim()) {
-            await db.execAsync(`PRAGMA key = '${DB_PASSWORD}';`);
-        }
-
-        // Yerel SQLite okuma/yazma performansı için WAL modu
-        await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
-
-        // Migration ve şema işlemlerini başlat
-        await runMigrations(db);
-        return db;
-    } catch (error) {
-        console.error('Veritabanı başlatma hatası:', error);
-        db = null;
-        throw error;
-    }
+    return initPromise;
 }
 
 /**
- * Veritabanı bağlantısının açık ve hazır durumda olmasını garanti eder.
+ * Veritabanı bağlantısının açık ve canlı durumda olmasını garanti eder.
+ * Bağlantı koptuysa veya arka planda kapandıysa otomatik olarak yeniden açar.
  * 
  * @returns SQLiteDatabase bağlantısı
  */
 export async function ensureDatabaseReady(): Promise<SQLite.SQLiteDatabase> {
+    if (db) {
+        try {
+            await db.getFirstAsync('SELECT 1');
+            return db;
+        } catch {
+            try {
+                await db.closeAsync();
+            } catch {
+                // Zaten kapalıysa yoksay
+            }
+            db = null;
+        }
+    }
     return initDatabase();
 }
 
